@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Tap to Share Location</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width:480px; margin:auto; }
+    button{ padding:12px 18px; font-size:16px; }
+    .info{ margin-top:16px; color:#333; }
+  </style>
+</head>
+<body>
+  <h2>Please share location</h2>
+  <p>This page needs permission to access your device location.</p>
+  <button id="getLoc">Share Location</button>
+  <div id="status" class="info"></div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwSUReodIrDNyzmoXMYi7SOMn9nTZ2xqpoZ3USzQjogNuIGIMwY_HNhprNHm9V9EFvx/exec"; // <- replace
+    const SECRET_TOKEN = "12345"; // <- same as Apps Script SECRET
+
+    document.getElementById('getLoc').addEventListener('click', () => {
+      const status = document.getElementById('status');
+      if (!navigator.geolocation) {
+        status.textContent = "Geolocation not supported on this device.";
+        return;
+      }
+      status.textContent = "Requesting location permission...";
+      navigator.geolocation.getCurrentPosition(success, fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+
+      function success(pos) {
+        const coords = pos.coords;
+        const payload = {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          accuracy: coords.accuracy,
+          timestamp: pos.timestamp,
+          device: navigator.platform || "",
+          userAgent: navigator.userAgent || "",
+          token: SECRET_TOKEN
+        };
+        status.textContent = "Location captured. Sending...";
+        fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).then(r => r.json()).then(j => {
+          if (j.status === "ok") {
+            status.innerHTML = `Saved: ${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)} (±${coords.accuracy}m)`;
+          } else {
+            status.textContent = "Error saving location: " + (j.message || JSON.stringify(j));
+          }
+        }).catch(err => {
+          status.textContent = "Network error: " + err.message;
+        });
+      }
+
+      function fail(err) {
+        if (err.code === 1) status.textContent = "Permission denied. User blocked location.";
+        else if (err.code === 2) status.textContent = "Position unavailable.";
+        else if (err.code === 3) status.textContent = "Timeout while getting location.";
+        else status.textContent = "Error: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
